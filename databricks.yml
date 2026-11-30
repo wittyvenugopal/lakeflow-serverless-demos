@@ -1,0 +1,18 @@
+bundle:
+  name: lakeflow-serverless-demos
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    default: dbw_swift_bricks_sbx
+  developer:
+    description: Unique lowercase schema prefix assigned to the deploying developer
+  warehouse_id:
+    default: e414d14e3a42a63b
+
+targets:
+  dev:
+    default: true
+    mode: development

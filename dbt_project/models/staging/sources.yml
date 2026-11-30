@@ -1,0 +1,12 @@
+version: 2
+sources:
+  - name: silver
+    database: "{{ target.database }}"
+    schema: "{{ var('silver_schema') }}"
+    tables:
+      - name: policy_current
+  - name: bronze
+    database: "{{ target.database }}"
+    schema: "{{ var('bronze_schema') }}"
+    tables:
+      - name: nfip_penetration

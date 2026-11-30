@@ -1,0 +1,72 @@
+resources:
+  schemas:
+    bronze:
+      catalog_name: ${var.catalog}
+      name: ${var.developer}_policy_bronze
+    silver:
+      catalog_name: ${var.catalog}
+      name: ${var.developer}_policy_silver
+    gold:
+      catalog_name: ${var.catalog}
+      name: ${var.developer}_policy_gold
+
+  volumes:
+    landing:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.bronze.name}
+      name: landing
+      volume_type: MANAGED
+
+  pipelines:
+    policy:
+      name: policy-streaming
+      serverless: true
+      continuous: false
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.silver.name}
+      libraries:
+        - notebook:
+            path: ../src/policy_pipeline.py
+      configuration:
+        demo_catalog: ${var.catalog}
+        demo_bronze: ${resources.schemas.bronze.name}
+        demo_landing: /Volumes/${var.catalog}/${resources.schemas.bronze.name}/${resources.volumes.landing.name}
+
+  jobs:
+    policy_demo:
+      name: policy-demo
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      parameters:
+        - name: batch
+          default: "1"
+      environments:
+        - environment_key: dbt
+          spec:
+            environment_version: "2"
+            dependencies:
+              - dbt-databricks==1.10.15
+      tasks:
+        - task_key: land_files
+          notebook_task:
+            notebook_path: ../src/land_files.py
+            base_parameters:
+              landing: /Volumes/${var.catalog}/${resources.schemas.bronze.name}/${resources.volumes.landing.name}
+              batch: "{{job.parameters.batch}}"
+        - task_key: ingest_and_apply_cdc
+          depends_on:
+            - task_key: land_files
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.policy.id}
+        - task_key: build_policy_mart
+          depends_on:
+            - task_key: ingest_and_apply_cdc
+          environment_key: dbt
+          dbt_task:
+            project_directory: ../dbt_project
+            warehouse_id: ${var.warehouse_id}
+            catalog: ${var.catalog}
+            schema: ${resources.schemas.gold.name}
+            commands:
+              - >-
+                dbt build --select +fct_policy --vars '{"silver_schema": "${resources.schemas.silver.name}", "bronze_schema": "${resources.schemas.bronze.name}"}'
