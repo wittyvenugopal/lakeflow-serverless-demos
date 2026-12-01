@@ -30,6 +30,11 @@ distinct file. Repeating a batch reuses its file and still runs dbt.
 
 ## Demo
 
+Open the [walkthrough notebook](src/policy_demo_walkthrough.py) after both
+batches. It shows the landing files, Bronze event sequence, quality metrics,
+the actual Silver result alongside its input events, and Gold write history.
+Set the widgets to match your deployment.
+
 1. Run batch 1 and show two Bronze events, two Silver policies, and the
    Harris County reference. Open the native dbt task to show its build and tests.
 2. Run batch 2. Bronze should have seven events from two files. The pipeline
