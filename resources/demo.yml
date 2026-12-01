@@ -30,6 +30,7 @@ resources:
       configuration:
         demo_catalog: ${var.catalog}
         demo_bronze: ${resources.schemas.bronze.name}
+        demo_gold: ${resources.schemas.gold.name}
         demo_landing: /Volumes/${var.catalog}/${resources.schemas.bronze.name}/${resources.volumes.landing.name}
 
   jobs:
@@ -40,12 +41,6 @@ resources:
       parameters:
         - name: batch
           default: "1"
-      environments:
-        - environment_key: dbt
-          spec:
-            environment_version: "2"
-            dependencies:
-              - dbt-databricks==1.10.15
       tasks:
         - task_key: land_files
           notebook_task:
@@ -58,9 +53,17 @@ resources:
             - task_key: land_files
           pipeline_task:
             pipeline_id: ${resources.pipelines.policy.id}
+    dbt_policy_demo:
+      name: dbt-policy-demo
+      max_concurrent_runs: 1
+      environments:
+        - environment_key: dbt
+          spec:
+            environment_version: "2"
+            dependencies:
+              - dbt-databricks==1.10.15
+      tasks:
         - task_key: build_policy_mart
-          depends_on:
-            - task_key: ingest_and_apply_cdc
           environment_key: dbt
           dbt_task:
             project_directory: ../dbt_project

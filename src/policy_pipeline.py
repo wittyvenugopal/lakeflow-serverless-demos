@@ -4,6 +4,7 @@ from pyspark.sql import functions as F
 
 catalog = spark.conf.get("demo_catalog")
 bronze = spark.conf.get("demo_bronze")
+gold = spark.conf.get("demo_gold")
 landing = spark.conf.get("demo_landing")
 events_table = f"{catalog}.{bronze}.policy_events"
 
@@ -42,3 +43,29 @@ dp.create_auto_cdc_flow(
     except_column_list=["op", "sequence", "source_file"],
     stored_as_scd_type=1,
 )
+
+dp.create_streaming_table("policy_history")
+dp.create_auto_cdc_flow(
+    target="policy_history",
+    source="valid_policy_events",
+    keys=["policy_id"],
+    sequence_by=F.col("sequence"),
+    apply_as_deletes=F.expr("op = 'DELETE'"),
+    except_column_list=["op", "sequence", "source_file"],
+    stored_as_scd_type=2,
+)
+
+@dp.materialized_view(name=f"{catalog}.{gold}.policy_portfolio_by_county")
+@dp.expect("county_reference_matched", "flood_insurance_take_up_rate IS NOT NULL")
+@dp.expect_or_fail("portfolio_totals_valid", "policy_count > 0 AND annual_premium_total >= 0")
+def policy_portfolio_by_county():
+    portfolio = spark.read.table("policy_current").groupBy("county_fips").agg(
+        F.count("*").alias("policy_count"),
+        F.sum("annual_premium").alias("annual_premium_total"),
+    )
+    reference = spark.read.table(f"{catalog}.{bronze}.nfip_penetration").select(
+        F.col("fipsCode").alias("county_fips"),
+        F.col("county"),
+        F.col("resPenetrationRate").cast("double").alias("flood_insurance_take_up_rate"),
+    )
+    return portfolio.join(reference, "county_fips", "left")

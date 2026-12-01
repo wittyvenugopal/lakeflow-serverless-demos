@@ -1,9 +1,9 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # From landed files to the policy mart
+# MAGIC # From landed files to the Gold portfolio
 # MAGIC Run after both demo batches. The policy changes are scripted, and the county take-up rate comes from the live OpenFEMA API.
 # MAGIC
-# MAGIC **Demo order:** Landing → Bronze stream → quality gate → AUTO CDC → Gold mart and lineage.
+# MAGIC **Demo order:** Landing → Bronze stream → quality gate → Silver current state and history → Gold portfolio.
 
 # COMMAND ----------
 
@@ -113,17 +113,27 @@ display(spark.sql(f"""
 
 # COMMAND ----------
 # MAGIC %md
-# MAGIC ## 5. Show what dbt published and what Unity Catalog captured
-# MAGIC Open the generated Designer canvas to preview the four-input join. Then open the Gold table in Catalog Explorer and expand Lineage. Delta history shows the native dbt writes. In the verified Swift run, version 1 and version 2 contained identical rows.
+# MAGIC ## 5. Show the SCD Type 2 history
+# MAGIC The sequence boundaries show when a version started and ended. P100's final version has no end sequence. P200's original version ends at its delete sequence.
 
 # COMMAND ----------
 
 display(spark.sql(f"""
-    SELECT policy_id, cover_type, annual_premium, flood_insurance_take_up_rate
-    FROM {gold}.fct_policy
-    ORDER BY policy_id
+    SELECT policy_id, annual_premium, __START_AT AS from_sequence, __END_AT AS to_sequence,
+           __END_AT IS NULL AS is_current
+    FROM {silver}.policy_history
+    ORDER BY policy_id, __START_AT
 """))
 
-display(spark.sql(f"DESCRIBE HISTORY {gold}.fct_policy").select(
-    "version", "timestamp", "operation", "job"
-))
+# COMMAND ----------
+# MAGIC %md
+# MAGIC ## 6. Show the Gold materialized view
+# MAGIC The county view aggregates Silver current state and enriches it with the Bronze FEMA reference. The annual premium total changes from 800 to 1,125 across the two batches. In the Lakeflow graph, open the Gold view and its quality metrics, then inspect its inputs in Unity Catalog.
+
+# COMMAND ----------
+
+display(spark.sql(f"""
+    SELECT county_fips, county, policy_count, annual_premium_total, flood_insurance_take_up_rate
+    FROM {gold}.policy_portfolio_by_county
+    ORDER BY county_fips
+"""))
