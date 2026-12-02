@@ -1,0 +1,16 @@
+resources:
+  schemas:
+    cdc_sql:
+      catalog_name: ${var.catalog}
+      name: ${var.developer}_cdc_sql
+
+  pipelines:
+    cdc_sql_demo:
+      name: customer-cdc-sql
+      serverless: true
+      continuous: false
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.cdc_sql.name}
+      libraries:
+        - file:
+            path: ../src/customer_cdc_pipeline.sql

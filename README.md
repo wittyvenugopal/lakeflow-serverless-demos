@@ -51,6 +51,13 @@ Set the widgets to match your deployment.
    and unique `developer` value. Compare the job, pipeline, schemas, and schema
    grants across the two sessions.
 
+## Standalone SQL AUTO CDC walkthrough
+
+For a focused SQL demo, open [AUTO CDC in SQL](src/customer_cdc_walkthrough.sql)
+and run the bundle's `cdc_sql_demo` pipeline after each insert. The
+[pipeline SQL](src/customer_cdc_pipeline.sql) shows Type 1, full Type 2,
+selective history tracking, and column exclusion side by side.
+
 ## Separate dbt and Designer walkthrough
 
 Run `dbt_policy_demo` after the Lakeflow job produces its inputs. Show the
